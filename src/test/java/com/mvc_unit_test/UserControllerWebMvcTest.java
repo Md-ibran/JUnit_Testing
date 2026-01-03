@@ -1,0 +1,144 @@
+package com.mvc_unit_test;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.mvc_unit_test.controller.UserController;
+import com.mvc_unit_test.entity.User;
+import com.mvc_unit_test.service.UserService;
+
+@WebMvcTest(UserController.class)
+class UserControllerWebMvcTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private UserService service;
+
+    // ---------- GET /users/{id} ----------
+
+    @Test
+    void getUser_found_returns200() throws Exception {
+        User user = new User(1, "Alice");
+
+        when(service.getUserById(1))
+                .thenReturn(Optional.of(user));
+
+        mockMvc.perform(get("/users/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Alice"));
+    }
+
+    @Test
+    void getUser_notFound_returns404() throws Exception {
+        when(service.getUserById(99))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/users/99"))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---------- POST /users ----------
+
+    @Test
+    void createUser_returns201_and_body() throws Exception {
+        when(service.createUser(any(User.class)))
+                .thenReturn(new User(10, "Bob"));
+
+        mockMvc.perform(post("/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":10,\"name\":\"Bob\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.name").value("Bob"));
+    }
+
+    // ---------- PUT /users/{id} ----------
+
+    @Test
+    void updateUser_found_returns200() throws Exception {
+        when(service.updateUser(eq(5), any(User.class)))
+                .thenReturn(Optional.of(new User(5, "Charlie")));
+
+        mockMvc.perform(put("/users/5")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":5,\"name\":\"Charlie\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.name").value("Charlie"));
+    }
+
+    @Test
+    void updateUser_notFound_returns404() throws Exception {
+        when(service.updateUser(eq(6), any(User.class)))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(put("/users/6")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":6,\"name\":\"X\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---------- DELETE /users/{id} ----------
+
+    @Test
+    void deleteUser_returns204_whenDeleted() throws Exception {
+        when(service.deleteUser(12)).thenReturn(true);
+
+        mockMvc.perform(delete("/users/12"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteUser_returns404_whenMissing() throws Exception {
+        when(service.deleteUser(13)).thenReturn(false);
+
+        mockMvc.perform(delete("/users/13"))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---------- GET /users ----------
+
+    @Test
+    void getAllUsers_returns200_withBody() throws Exception {
+        when(service.findAllUsers())
+                .thenReturn(Arrays.asList(
+                        new User(1, "Alice"),
+                        new User(2, "Bob")
+                ));
+
+        mockMvc.perform(get("/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Alice"))
+                .andExpect(jsonPath("$[1].name").value("Bob"));
+    }
+
+    @Test
+    void getAllUsers_returns204_whenEmpty() throws Exception {
+        when(service.findAllUsers())
+                .thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/users"))
+                .andExpect(status().isNoContent());
+    }
+}
